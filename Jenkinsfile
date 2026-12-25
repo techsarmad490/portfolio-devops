@@ -34,23 +34,42 @@ pipeline {
         stage('Push to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
+                    credentialsId: 'dockerhub-ci-v2',
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
                     powershell '''
-                        $env:DOCKER_TOKEN | docker login -u $env:DOCKER_USER --password-stdin
-                        if ($LASTEXITCODE -ne 0) { exit 1 }
+                        $username = $env:DOCKER_USER.Trim()
+                        $token = $env:DOCKER_TOKEN.Trim()
+
+                        $token | docker login --username $username --password-stdin
+
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Docker Hub login failed"
+                        }
 
                         try {
                             docker push "aahilsarmad5/portfolio-devops:build-$env:BUILD_NUMBER"
-                            if ($LASTEXITCODE -ne 0) { throw "Docker push failed" }
+
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker image push failed"
+                            }
                         } finally {
                             docker logout
                         }
                     '''
                 }
             }
+        }
+    }
+
+    post {
+        success {
+            echo 'CI/CD Pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'Pipeline failed. Please check console output.'
         }
     }
 }
