@@ -38,25 +38,23 @@ pipeline {
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
-                    powershell '''
-                        $username = $env:DOCKER_USER.Trim()
-                        $token = $env:DOCKER_TOKEN.Trim()
+                    bat '''
+                        @echo off
 
-                        $token | docker login --username $username --password-stdin
+                        echo Logging in to Docker Hub...
+                        echo(%DOCKER_TOKEN%|docker login --username "%DOCKER_USER%" --password-stdin
 
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Docker Hub login failed"
-                        }
+                        if errorlevel 1 exit /b 1
 
-                        try {
-                            docker push "aahilsarmad5/portfolio-devops:build-$env:BUILD_NUMBER"
+                        echo Pushing Docker image...
+                        docker push aahilsarmad5/portfolio-devops:build-%BUILD_NUMBER%
 
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Docker image push failed"
-                            }
-                        } finally {
+                        if errorlevel 1 (
                             docker logout
-                        }
+                            exit /b 1
+                        )
+
+                        docker logout
                     '''
                 }
             }
@@ -70,6 +68,10 @@ pipeline {
 
         failure {
             echo 'Pipeline failed. Please check console output.'
+        }
+
+        always {
+            echo 'Pipeline execution completed.'
         }
     }
 }
